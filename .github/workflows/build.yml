@@ -5,9 +5,6 @@
 name: Build (Windows/Linux/macOS)
 
 on:
-  push:
-    tags:
-      - '**'
   workflow_dispatch:
     inputs:
       build_windows:

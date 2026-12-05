@@ -1,0 +1,191 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: Halo Business
+
+name: Publish Release from Build Artifacts
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag name (e.g. v0.1.0-alpha.1)
+        required: true
+        type: string
+      run_id:
+        description: Build workflow run ID (defaults to latest successful Build run)
+        required: false
+        type: string
+        default: ''
+      prerelease:
+        description: Mark release as pre-release
+        required: false
+        type: choice
+        options:
+          - auto
+          - 'true'
+          - 'false'
+        default: auto
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          submodules: false
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Resolve tag, build run, and release metadata
+        id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_RUN_ID: ${{ inputs.run_id }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease || 'auto' }}
+        run: |
+          set -euo pipefail
+
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG="${INPUT_TAG}"
+          else
+            TAG="${REF_NAME}"
+          fi
+          if [ -z "${TAG}" ]; then
+            echo "error: failed to resolve release tag" >&2
+            exit 1
+          fi
+
+          RUN_ID="${INPUT_RUN_ID}"
+          if [ -z "${RUN_ID}" ]; then
+            git fetch --no-tags origin "refs/tags/${TAG}:refs/tags/${TAG}" --force >/dev/null 2>&1 || true
+            TAG_BODY="$(git tag -l --format='%(contents)' "${TAG}" 2>/dev/null || true)"
+            RUN_ID="$(printf '%s\n' "${TAG_BODY}" | sed -nE 's/^[Rr]un-[Ii]d:[[:space:]]*([0-9]+).*/\1/p' | head -n 1 || true)"
+          fi
+          if [ -z "${RUN_ID}" ]; then
+            RUN_ID="$(gh run list -R "${REPO}" --workflow "Build (Windows/Linux/macOS)" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+          fi
+          if [ -z "${RUN_ID}" ]; then
+            echo "error: no build run ID provided or found for ${REPO}" >&2
+            exit 1
+          fi
+
+          BUILD_SHA="$(gh run view "${RUN_ID}" -R "${REPO}" --json headSha --jq '.headSha // empty')"
+          ENGINE_VERSION="$(tr -d '[:space:]' < VERSION.txt 2>/dev/null || echo 'unknown')"
+
+          case "${INPUT_PRERELEASE}" in
+            true)
+              PRERELEASE=true
+              LATEST=false
+              ;;
+            false)
+              PRERELEASE=false
+              LATEST=true
+              ;;
+            *)
+              if [[ "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[1-9][0-9]*)?$ ]]; then
+                PRERELEASE=false
+                LATEST=true
+              else
+                PRERELEASE=true
+                LATEST=false
+              fi
+              ;;
+          esac
+
+          {
+            echo "tag=${TAG}"
+            echo "run_id=${RUN_ID}"
+            echo "build_sha=${BUILD_SHA}"
+            echo "engine_version=${ENGINE_VERSION}"
+            echo "prerelease=${PRERELEASE}"
+            echo "latest=${LATEST}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Download build artifacts from run ${{ steps.meta.outputs.run_id }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ steps.meta.outputs.run_id }}
+        run: |
+          set -euo pipefail
+          rm -rf dist staging
+          mkdir -p dist staging
+          gh run download "${RUN_ID}" -R "${REPO}" -p '*-packages-halo-office-*' -D dist
+
+          mapfile -t raw_files < <(find dist -type f | sort)
+          if [ "${#raw_files[@]}" -eq 0 ]; then
+            echo "error: no *-packages-halo-office-* artifacts found in run ${RUN_ID}" >&2
+            exit 1
+          fi
+
+          declare -A seen_names=()
+          for src in "${raw_files[@]}"; do
+            base="$(basename "${src}")"
+            if [ -n "${seen_names[${base}]+x}" ]; then
+              artifact_dir="$(basename "$(dirname "${src}")")"
+              dest="staging/${artifact_dir}-${base}"
+            else
+              seen_names["${base}"]=1
+              dest="staging/${base}"
+            fi
+            mv "${src}" "${dest}"
+          done
+
+          ls -lh staging
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          RUN_ID: ${{ steps.meta.outputs.run_id }}
+          BUILD_SHA: ${{ steps.meta.outputs.build_sha }}
+          ENGINE_VERSION: ${{ steps.meta.outputs.engine_version }}
+          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+          LATEST: ${{ steps.meta.outputs.latest }}
+        run: |
+          set -euo pipefail
+          RUN_URL="${GITHUB_SERVER_URL}/${REPO}/actions/runs/${RUN_ID}"
+
+          cat > notes.md <<EOF
+          Halo Office Desktop Editors — an open-source office suite tailored for Indonesia.
+
+          - **Release**: \`${TAG}\`
+          - **Engine Base**: Euro-Office / ONLYOFFICE \`${ENGINE_VERSION}\`
+          - **Build Run**: ${RUN_URL}
+          - **Build Commit**: \`${BUILD_SHA}\`
+
+          > Note: Packages published from CI build run \`${RUN_ID}\` keep the CI \`dev.*\` suffix in installer filenames while containing the full verified release build.
+
+          Licensed under **GNU AGPL-3.0-only** by **Halo Business**, derived from **Euro-Office** and **Ascensio System SIA**.
+          EOF
+
+          mapfile -t assets < <(find staging -maxdepth 1 -type f | sort)
+          if [ "${#assets[@]}" -eq 0 ]; then
+            echo "error: no staged release assets found" >&2
+            exit 1
+          fi
+
+          flags=(--title "Halo Office ${TAG}" --notes-file notes.md --prerelease="${PRERELEASE}" --latest="${LATEST}")
+          if gh release view "${TAG}" -R "${REPO}" >/dev/null 2>&1; then
+            gh release edit "${TAG}" -R "${REPO}" "${flags[@]}"
+            gh release upload "${TAG}" -R "${REPO}" --clobber "${assets[@]}"
+          else
+            if [ "${EVENT_NAME}" = "workflow_dispatch" ] && [ -n "${BUILD_SHA}" ] && ! git ls-remote --tags origin "refs/tags/${TAG}" | grep -q .; then
+              flags+=(--target "${BUILD_SHA}")
+            fi
+            gh release create "${TAG}" -R "${REPO}" "${flags[@]}" "${assets[@]}"
+          fi
