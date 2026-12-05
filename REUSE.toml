@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: Euro-Office contributors
+# SPDX-FileCopyrightText: Halo Business
 
 version = 1
 
@@ -14,5 +15,5 @@ path = [
     "build/windows/packaging-helpers.ps1",
     "build/windows/sign-package.ps1",
 ]
-SPDX-FileCopyrightText = "Euro-Office contributors"
+SPDX-FileCopyrightText = ["Euro-Office contributors", "Halo Business"]
 SPDX-License-Identifier = "AGPL-3.0-only"
