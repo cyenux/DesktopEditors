@@ -6,10 +6,10 @@
 	url = https://github.com/cyenux/desktop-sdk.git
 [submodule "core"]
 	path = core
-	url = https://github.com/Euro-Office/core.git
+	url = https://github.com/cyenux/core.git
 [submodule "sdkjs"]
 	path = sdkjs
-	url = https://github.com/Euro-Office/sdkjs.git
+	url = https://github.com/cyenux/sdkjs.git
 [submodule "dictionaries"]
 	path = dictionaries
 	url = https://github.com/cyenux/dictionaries.git
