@@ -359,6 +359,7 @@ Either download the 'common-files' CI artifact and pass -CommonDir, or rerun wit
     if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
 
     Write-Step "8. CMake Install"
+    if (Test-Path $InstallDir) { Remove-Item $InstallDir -Recurse -Force }
     cmake --install (Join-Path $BuildDir 'desktop') --prefix $InstallDir
     Assert-LastExit "CMake install"
 

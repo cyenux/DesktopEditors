@@ -89,7 +89,7 @@ done
 echo "==> Merging web payload"
 cp "${PAYLOAD_DIR}/index.html" "${STAGE_DIR}/index.html"
 for f in ${NOTICE_FILES}; do cp "${PAYLOAD_DIR}/${f}" "${STAGE_DIR}/"; done
-rm -rf "${STAGE_DIR}/editors" "${STAGE_DIR}/fonts" "${STAGE_DIR}/providers"
+rm -rf "${STAGE_DIR}/editors" "${STAGE_DIR}/fonts" "${STAGE_DIR}/providers" "${STAGE_DIR}/converter/templates" "${STAGE_DIR}/converter/empty"
 cp -R "${PAYLOAD_DIR}/editors" "${STAGE_DIR}/editors"
 cp -R "${PAYLOAD_DIR}/fonts" "${STAGE_DIR}/fonts"
 cp -R "${PAYLOAD_DIR}/providers" "${STAGE_DIR}/providers"
