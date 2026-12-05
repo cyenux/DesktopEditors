@@ -64,6 +64,7 @@ FROM scratch AS desktop-common
     COPY core-fonts/crosextra       /fonts/crosextra
     COPY core-fonts/openoffice      /fonts/openoffice
     COPY core-fonts/halo-indonesian /fonts/halo-indonesian
+    COPY core-fonts/liberation      /fonts/liberation
     COPY core-fonts/ASC.ttf         /fonts/ASC.ttf
 
     # Create sdkjs-plugins dir in scratch image
