@@ -101,7 +101,7 @@ jobs:
 
   build-common:
     name: build-common (${{ matrix.brand.name }})
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_windows || inputs.build_linux || inputs.build_macos }}
+    if: ${{ github.event_name != 'workflow_dispatch' || format('{0}', inputs.build_windows) != 'false' || format('{0}', inputs.build_linux) != 'false' || format('{0}', inputs.build_macos) != 'false' }}
     runs-on: ubuntu-latest
     needs: [plan, version]
     permissions:
@@ -229,7 +229,7 @@ jobs:
 
   build-windows:
     name: build-windows (${{ matrix.arch }}, ${{ matrix.brand.name }})
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_windows }}
+    if: ${{ github.event_name != 'workflow_dispatch' || format('{0}', inputs.build_windows) != 'false' }}
     runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-2022' }}
     needs: [plan, version, build-common]
     strategy:
@@ -386,7 +386,7 @@ jobs:
 
   build-linux:
     name: build-linux (${{ matrix.arch }}, ${{ matrix.brand.name }})
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_linux }}
+    if: ${{ github.event_name != 'workflow_dispatch' || format('{0}', inputs.build_linux) != 'false' }}
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     needs: [plan, version, build-common]
     permissions:
@@ -573,7 +573,7 @@ jobs:
 
   build-macos:
     name: build-macos (${{ matrix.brand.name }})
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_macos }}
+    if: ${{ github.event_name != 'workflow_dispatch' || format('{0}', inputs.build_macos) != 'false' }}
     runs-on: macos-15
     needs: [plan, version, build-common]
     strategy:
@@ -708,10 +708,10 @@ jobs:
           RESULTS: >-
             ${{ needs.plan.result }}
             ${{ needs.version.result }}
-            ${{ (github.event_name == 'workflow_dispatch' && !inputs.build_windows && !inputs.build_linux && !inputs.build_macos && needs.build-common.result == 'skipped') && 'success' || needs.build-common.result }}
-            ${{ (github.event_name == 'workflow_dispatch' && !inputs.build_windows && needs.build-windows.result == 'skipped') && 'success' || needs.build-windows.result }}
-            ${{ (github.event_name == 'workflow_dispatch' && !inputs.build_linux && needs.build-linux.result == 'skipped') && 'success' || needs.build-linux.result }}
-            ${{ (github.event_name == 'workflow_dispatch' && !inputs.build_macos && needs.build-macos.result == 'skipped') && 'success' || needs.build-macos.result }}
+            ${{ (github.event_name == 'workflow_dispatch' && format('{0}', inputs.build_windows) == 'false' && format('{0}', inputs.build_linux) == 'false' && format('{0}', inputs.build_macos) == 'false' && needs.build-common.result == 'skipped') && 'success' || needs.build-common.result }}
+            ${{ (github.event_name == 'workflow_dispatch' && format('{0}', inputs.build_windows) == 'false' && needs.build-windows.result == 'skipped') && 'success' || needs.build-windows.result }}
+            ${{ (github.event_name == 'workflow_dispatch' && format('{0}', inputs.build_linux) == 'false' && needs.build-linux.result == 'skipped') && 'success' || needs.build-linux.result }}
+            ${{ (github.event_name == 'workflow_dispatch' && format('{0}', inputs.build_macos) == 'false' && needs.build-macos.result == 'skipped') && 'success' || needs.build-macos.result }}
         run: |
           echo "$RESULTS"
           [[ ! " $RESULTS " =~ " "(failure|cancelled|skipped)" " ]]
