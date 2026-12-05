@@ -12,6 +12,19 @@ on:
       - '**'
   pull_request:
   workflow_dispatch:
+    inputs:
+      build_windows:
+        description: Build Windows packages (amd64 & arm64)
+        type: boolean
+        default: true
+      build_linux:
+        description: Build Linux packages (amd64 & arm64)
+        type: boolean
+        default: true
+      build_macos:
+        description: Build macOS package (arm64)
+        type: boolean
+        default: true
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -91,6 +104,7 @@ jobs:
 
   build-common:
     name: build-common (${{ matrix.brand.name }})
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_windows || inputs.build_linux || inputs.build_macos }}
     runs-on: ubuntu-latest
     needs: [plan, version]
     permissions:
@@ -218,6 +232,7 @@ jobs:
 
   build-windows:
     name: build-windows (${{ matrix.arch }}, ${{ matrix.brand.name }})
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_windows }}
     runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-2022' }}
     needs: [plan, version, build-common]
     strategy:
@@ -374,6 +389,7 @@ jobs:
 
   build-linux:
     name: build-linux (${{ matrix.arch }}, ${{ matrix.brand.name }})
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_linux }}
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     needs: [plan, version, build-common]
     permissions:
@@ -560,6 +576,7 @@ jobs:
 
   build-macos:
     name: build-macos (${{ matrix.brand.name }})
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_macos }}
     runs-on: macos-15
     needs: [plan, version, build-common]
     strategy:
@@ -691,10 +708,39 @@ jobs:
     permissions: {}
     steps:
       - env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          PLAN_RESULT: ${{ needs.plan.result }}
+          VERSION_RESULT: ${{ needs.version.result }}
+          COMMON_RESULT: ${{ needs.build-common.result }}
+          WIN_ENABLED: ${{ github.event_name != 'workflow_dispatch' || inputs.build_windows }}
+          WIN_RESULT: ${{ needs.build-windows.result }}
+          LINUX_ENABLED: ${{ github.event_name != 'workflow_dispatch' || inputs.build_linux }}
+          LINUX_RESULT: ${{ needs.build-linux.result }}
+          MACOS_ENABLED: ${{ github.event_name != 'workflow_dispatch' || inputs.build_macos }}
+          MACOS_RESULT: ${{ needs.build-macos.result }}
         run: |
-          echo "$RESULTS"
-          [[ ! " $RESULTS " =~ " "(failure|cancelled|skipped)" " ]]
+          set -euo pipefail
+          check_job() {
+            local name="$1" enabled="$2" result="$3"
+            echo "${name}: enabled=${enabled} result=${result}"
+            if [ "${enabled}" = "true" ] && [ "${result}" != "success" ]; then
+              echo "::error::Required job ${name} ended with status: ${result}"
+              return 1
+            fi
+            if [ "${enabled}" != "true" ] && [ "${result}" != "skipped" ] && [ "${result}" != "success" ]; then
+              echo "::error::Optional job ${name} ended with status: ${result}"
+              return 1
+            fi
+          }
+          ANY_ENABLED="false"
+          if [ "${WIN_ENABLED}" = "true" ] || [ "${LINUX_ENABLED}" = "true" ] || [ "${MACOS_ENABLED}" = "true" ]; then
+            ANY_ENABLED="true"
+          fi
+          check_job plan true "${PLAN_RESULT}"
+          check_job version true "${VERSION_RESULT}"
+          check_job build-common "${ANY_ENABLED}" "${COMMON_RESULT}"
+          check_job build-windows "${WIN_ENABLED}" "${WIN_RESULT}"
+          check_job build-linux "${LINUX_ENABLED}" "${LINUX_RESULT}"
+          check_job build-macos "${MACOS_ENABLED}" "${MACOS_RESULT}"
 
   prune-compiler-caches:
     needs: [build-linux, build-windows, build-macos]
