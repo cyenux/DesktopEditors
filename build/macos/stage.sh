@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: Euro-Office contributors
+# SPDX-FileCopyrightText: Halo Business
 
-# Stages a built desktop-sdk output tree for the Euro-Office-arm Xcode build.
+# Stages a built desktop-sdk output tree for the macOS Xcode build.
 #
 # Mirrors the "overlay the common payload + generate fonts/theme thumbnails"
 # portion of the Linux Docker stage (desktop-apps/.docker/desktop-apps.bake.Dockerfile)
@@ -148,4 +149,4 @@ mv -f "${STAGE_DIR}/converter/allfontsgen" "${STAGE_DIR}/converter/allthemesgen"
 
 echo ""
 echo "Staging complete: ${STAGE_DIR}"
-echo "Ready for: xcodebuild -project desktop-apps/macos/Euro-Office.xcodeproj -scheme Euro-Office-arm EO_MAC_STAGE_DIR=${STAGE_DIR} CONFIGURATION_BUILD_DIR=${REPO_ROOT}/build/macos/out build"
+echo "Ready for: xcodebuild -project desktop-apps/macos/Euro-Office.xcodeproj -scheme Euro-Office-arm EO_MAC_STAGE_DIR=${STAGE_DIR} CONFIGURATION_BUILD_DIR=$(dirname "${REPO_ROOT}")/.halo-build/out PRODUCT_NAME=\"Halo Office\" PRODUCT_BUNDLE_IDENTIFIER=com.halobusiness.halo-office build"

@@ -78,7 +78,7 @@ function Sync-InnoLanguages([string]$LanguagesDir) {
     # mismatches (e.g. 'is-6_7_1'); 'main' = latest.
     $issTag  = 'is-6_7_1'
     $apiUrl  = "https://api.github.com/repos/jrsoftware/issrc/contents/Files/Languages/Unofficial?ref=$issTag"
-    $headers = @{ 'User-Agent' = 'eo-build' }
+    $headers = @{ 'User-Agent' = 'halo-office-build' }
     # Authenticate the API call when a token is available (CI, or the signing
     # server's gh token) so the single contents listing doesn't trip the 60/hr
     # anonymous limit on shared IPs.
@@ -122,10 +122,10 @@ function Save-VcRedist([string]$PackageDir, [string]$Arch) {
     Write-Host "VCRedist staged: $((Get-Item $vcRedist).VersionInfo.ProductVersion)"
 }
 
-# Give the ZIP and Inno installer the release asset name shared with macOS:
-# <Company>-DesktopEditors-<version>-windows-<arch>. Returns the renamed files.
-function Rename-WindowsPackages([string]$PackageDir, [string]$CompanyName, [string]$Version, [string]$Arch) {
-    $base = ("{0}-DesktopEditors-{1}-windows-{2}" -f $CompanyName, $Version, $Arch) -replace '[^\w.-]', '-'
+# Give the ZIP and Inno installer a consistent release asset name:
+# <Product>-DesktopEditors-<version>-windows-<arch>. Returns the renamed files.
+function Rename-WindowsPackages([string]$PackageDir, [string]$PackagePrefix, [string]$Version, [string]$Arch) {
+    $base = ("{0}-DesktopEditors-{1}-windows-{2}" -f $PackagePrefix, $Version, $Arch) -replace '[^\w.-]', '-'
     $files = @(Get-ChildItem (Join-Path $PackageDir 'zip\*.zip')) +
              @(Get-ChildItem (Join-Path $PackageDir 'inno\*.exe') | Where-Object { $_.Name -notlike 'vc_redist.*' })
     foreach ($f in $files) {

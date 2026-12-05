@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: Euro-Office contributors
+# SPDX-FileCopyrightText: Halo Business
 
 set -euo pipefail
 
@@ -22,18 +23,22 @@ for arg in "$@"; do
     esac
 done
 
-REGISTRY="ghcr.io/euro-office"
-TAG="latest"
+REGISTRY="${REGISTRY:-ghcr.io/halo-business}"
+TAG="${TAG:-latest}"
 PRODUCT_VERSION=$(cat ../../VERSION.txt)
-BUILD_NUMBER="dev.0"
+BUILD_NUMBER="${BUILD_NUMBER:-dev.0}"
 BRANDING_DIR="../"
-COMPANY_NAME="Euro-Office"
-PRODUCT_NAME="Desktop Editors"
+COMPANY_NAME="${COMPANY_NAME:-Halo Business}"
+PRODUCT_NAME="${PRODUCT_NAME:-Halo Office}"
+PUBLISHER_NAME="${PUBLISHER_NAME:-Halo Business}"
+PUBLISHER_URL="${PUBLISHER_URL:-}"
+THEME="${THEME:-halo-office}"
 BUILD_COMMITS="DesktopEditors=$(git rev-parse HEAD) $(git -C ../.. submodule foreach --quiet 'echo $name=$(git rev-parse HEAD)' | tr '\n' ' ')"
 BUILD_DATE=$(date -u +%F)
 
 export REGISTRY TAG PRODUCT_VERSION \
-       BUILD_NUMBER BRANDING_DIR COMPANY_NAME PRODUCT_NAME BUILD_COMMITS BUILD_DATE
+       BUILD_NUMBER BRANDING_DIR COMPANY_NAME PRODUCT_NAME \
+       PUBLISHER_NAME PUBLISHER_URL THEME BUILD_COMMITS BUILD_DATE
 
 ./fetch-core.sh
 ../fetch-core-wasm.sh
