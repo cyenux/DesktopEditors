@@ -27,6 +27,11 @@ on:
           - 'true'
           - 'false'
         default: auto
+      rename_assets:
+        description: Rename installer filenames to match release tag version
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   actions: read
@@ -54,6 +59,7 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
           INPUT_RUN_ID: ${{ inputs.run_id }}
           INPUT_PRERELEASE: ${{ inputs.prerelease || 'auto' }}
+          INPUT_RENAME_ASSETS: ${{ github.event_name != 'workflow_dispatch' || format('{0}', inputs.rename_assets) != 'false' }}
         run: |
           set -euo pipefail
 
@@ -111,6 +117,7 @@ jobs:
             echo "engine_version=${ENGINE_VERSION}"
             echo "prerelease=${PRERELEASE}"
             echo "latest=${LATEST}"
+            echo "rename_assets=${INPUT_RENAME_ASSETS}"
           } >> "${GITHUB_OUTPUT}"
 
       - name: Download build artifacts from run ${{ steps.meta.outputs.run_id }}
@@ -118,6 +125,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ steps.meta.outputs.run_id }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          RENAME_ASSETS: ${{ steps.meta.outputs.rename_assets }}
         run: |
           set -euo pipefail
           rm -rf dist staging
@@ -130,17 +139,36 @@ jobs:
             exit 1
           fi
 
+          rename_file() {
+            local base="$1"
+            if [ "${RENAME_ASSETS}" != "true" ]; then
+              printf '%s\n' "${base}"
+              return
+            fi
+            python3 - "${base}" "${TAG#v}" <<'PY'
+          import re
+          import sys
+
+          base, tag_ver = sys.argv[1], sys.argv[2]
+          print(re.sub(
+              r'([_-])[0-9]+\.[0-9]+\.[0-9]+(?:-(?:dev\.[0-9]+|0~[A-Za-z0-9.]+|[0-9]+))?([._-](?:macos|windows|x86_64|aarch64|amd64|arm64))',
+              rf'\g<1>{tag_ver}\g<2>',
+              base,
+              count=1,
+          ))
+          PY
+          }
+
           declare -A seen_names=()
           for src in "${raw_files[@]}"; do
             base="$(basename "${src}")"
-            if [ -n "${seen_names[${base}]+x}" ]; then
+            target_name="$(rename_file "${base}")"
+            if [ -n "${seen_names[${target_name}]+x}" ]; then
               artifact_dir="$(basename "$(dirname "${src}")")"
-              dest="staging/${artifact_dir}-${base}"
-            else
-              seen_names["${base}"]=1
-              dest="staging/${base}"
+              target_name="${artifact_dir}-${target_name}"
             fi
-            mv "${src}" "${dest}"
+            seen_names["${target_name}"]=1
+            mv "${src}" "staging/${target_name}"
           done
 
           ls -lh staging
@@ -156,9 +184,16 @@ jobs:
           ENGINE_VERSION: ${{ steps.meta.outputs.engine_version }}
           PRERELEASE: ${{ steps.meta.outputs.prerelease }}
           LATEST: ${{ steps.meta.outputs.latest }}
+          RENAME_ASSETS: ${{ steps.meta.outputs.rename_assets }}
         run: |
           set -euo pipefail
           RUN_URL="${GITHUB_SERVER_URL}/${REPO}/actions/runs/${RUN_ID}"
+
+          if [ "${RENAME_ASSETS}" = "true" ]; then
+            NOTE_LINE="> Note: Installer filenames match release \`${TAG}\`, while internal app/package metadata reflects engine build \`${ENGINE_VERSION}\` from CI run \`${RUN_ID}\`."
+          else
+            NOTE_LINE="> Note: Packages published from CI build run \`${RUN_ID}\` keep the CI \`dev.*\` suffix in installer filenames while containing the full verified release build."
+          fi
 
           cat > notes.md <<EOF
           Halo Office Desktop Editors — an open-source office suite tailored for Indonesia.
@@ -168,7 +203,7 @@ jobs:
           - **Build Run**: ${RUN_URL}
           - **Build Commit**: \`${BUILD_SHA}\`
 
-          > Note: Packages published from CI build run \`${RUN_ID}\` keep the CI \`dev.*\` suffix in installer filenames while containing the full verified release build.
+          ${NOTE_LINE}
 
           Licensed under **GNU AGPL-3.0-only** by **Halo Business**, derived from **Euro-Office** and **Ascensio System SIA**.
           EOF
