@@ -177,7 +177,12 @@ echo "==> [4/7] Regenerating branding assets and patching Info.plist"
     --product-name "${PRODUCT_NAME}" \
     --version "${PRODUCT_VERSION}"
 
+APP_PATH="${OUT_DIR}/${PRODUCT_NAME}.app"
 echo "==> [5/7] Building ${PRODUCT_NAME}.app with xcodebuild"
+# Remove any prior .app bundle so Xcode's CpResource always copies fresh
+# login/providers/editors/converter resources after Copy Library updates
+# Vendor/Euro-Office, while preserving compiled objects in DERIVED_DATA_DIR.
+rm -rf "${APP_PATH}"
 xcodebuild \
     -project "${REPO_ROOT}/desktop-apps/macos/Euro-Office.xcodeproj" \
     -scheme "Euro-Office-arm" \
@@ -189,7 +194,6 @@ xcodebuild \
     PRODUCT_BUNDLE_IDENTIFIER="${BUNDLE_ID}" \
     build
 
-APP_PATH="${OUT_DIR}/${PRODUCT_NAME}.app"
 if [ ! -d "${APP_PATH}" ]; then
     echo "error: expected app bundle not found at ${APP_PATH}" 1>&2
     exit 1
