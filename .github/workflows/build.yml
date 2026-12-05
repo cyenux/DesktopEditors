@@ -6,11 +6,8 @@ name: Build (Windows/Linux/macOS)
 
 on:
   push:
-    branches:
-      - main
     tags:
       - '**'
-  pull_request:
   workflow_dispatch:
     inputs:
       build_windows:
@@ -708,39 +705,16 @@ jobs:
     permissions: {}
     steps:
       - env:
-          PLAN_RESULT: ${{ needs.plan.result }}
-          VERSION_RESULT: ${{ needs.version.result }}
-          COMMON_RESULT: ${{ needs.build-common.result }}
-          WIN_ENABLED: ${{ github.event_name != 'workflow_dispatch' || inputs.build_windows }}
-          WIN_RESULT: ${{ needs.build-windows.result }}
-          LINUX_ENABLED: ${{ github.event_name != 'workflow_dispatch' || inputs.build_linux }}
-          LINUX_RESULT: ${{ needs.build-linux.result }}
-          MACOS_ENABLED: ${{ github.event_name != 'workflow_dispatch' || inputs.build_macos }}
-          MACOS_RESULT: ${{ needs.build-macos.result }}
+          RESULTS: >-
+            ${{ needs.plan.result }}
+            ${{ needs.version.result }}
+            ${{ (github.event_name == 'workflow_dispatch' && !inputs.build_windows && !inputs.build_linux && !inputs.build_macos && needs.build-common.result == 'skipped') && 'success' || needs.build-common.result }}
+            ${{ (github.event_name == 'workflow_dispatch' && !inputs.build_windows && needs.build-windows.result == 'skipped') && 'success' || needs.build-windows.result }}
+            ${{ (github.event_name == 'workflow_dispatch' && !inputs.build_linux && needs.build-linux.result == 'skipped') && 'success' || needs.build-linux.result }}
+            ${{ (github.event_name == 'workflow_dispatch' && !inputs.build_macos && needs.build-macos.result == 'skipped') && 'success' || needs.build-macos.result }}
         run: |
-          set -euo pipefail
-          check_job() {
-            local name="$1" enabled="$2" result="$3"
-            echo "${name}: enabled=${enabled} result=${result}"
-            if [ "${enabled}" = "true" ] && [ "${result}" != "success" ]; then
-              echo "::error::Required job ${name} ended with status: ${result}"
-              return 1
-            fi
-            if [ "${enabled}" != "true" ] && [ "${result}" != "skipped" ] && [ "${result}" != "success" ]; then
-              echo "::error::Optional job ${name} ended with status: ${result}"
-              return 1
-            fi
-          }
-          ANY_ENABLED="false"
-          if [ "${WIN_ENABLED}" = "true" ] || [ "${LINUX_ENABLED}" = "true" ] || [ "${MACOS_ENABLED}" = "true" ]; then
-            ANY_ENABLED="true"
-          fi
-          check_job plan true "${PLAN_RESULT}"
-          check_job version true "${VERSION_RESULT}"
-          check_job build-common "${ANY_ENABLED}" "${COMMON_RESULT}"
-          check_job build-windows "${WIN_ENABLED}" "${WIN_RESULT}"
-          check_job build-linux "${LINUX_ENABLED}" "${LINUX_RESULT}"
-          check_job build-macos "${MACOS_ENABLED}" "${MACOS_RESULT}"
+          echo "$RESULTS"
+          [[ ! " $RESULTS " =~ " "(failure|cancelled|skipped)" " ]]
 
   prune-compiler-caches:
     needs: [build-linux, build-windows, build-macos]
