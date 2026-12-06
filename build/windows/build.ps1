@@ -245,7 +245,7 @@ try {
 	New-Item -ItemType Directory -Force -Path $CommonDir | Out-Null
 
 	docker create --name halo_common_tmp desktop-common:local true | Out-Null
-	$paths = '/index.html','/editors','/converter','/providers','/dictionaries','/fonts','/LICENSE','/LICENSE-CC.txt','/3DPARTYLICENSE','/NOTICE','/MODIFICATIONS.txt'
+	$paths = '/index.html','/auth-config.json','/editors','/converter','/providers','/dictionaries','/fonts','/LICENSE','/LICENSE-CC.txt','/3DPARTYLICENSE','/NOTICE','/MODIFICATIONS.txt'
 	foreach ($p in $paths) {
     		docker cp "halo_common_tmp:$p" $CommonDir
     		Assert-LastExit "docker cp $p"
@@ -254,6 +254,7 @@ try {
     }
 
     if (-not (Test-Path (Join-Path $CommonDir 'index.html')) -or
+        -not (Test-Path (Join-Path $CommonDir 'auth-config.json')) -or
         -not (Test-Path (Join-Path $CommonDir 'editors'))) {
         throw @"
 Common content not found at: $CommonDir
@@ -268,6 +269,7 @@ Either download the 'common-files' CI artifact and pass -CommonDir, or rerun wit
     $dest = Join-Path $RepoRoot 'desktop-apps\common\loginpage\deploy'
     New-Item -ItemType Directory -Force -Path $dest | Out-Null
     Copy-Item (Join-Path $CommonDir 'index.html')                 (Join-Path $dest 'index.html')     -Force
+    Copy-Item (Join-Path $CommonDir 'auth-config.json')           (Join-Path $dest 'auth-config.json') -Force
     Copy-Item (Join-Path $CommonDir 'editors\webext\noconnect.html') (Join-Path $dest 'noconnect.html') -Force
 
     # ─────────── 4. deterministic PATH (native tools > Cygwin > rest) ────────

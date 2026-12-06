@@ -42,6 +42,7 @@ FROM scratch AS desktop-common
     COPY --from=web-apps --exclude=web-apps/apps/*/mobile ${BUILD_ROOT} /editors/
 
     COPY --from=desktop-js /app/loginpage/deploy/index.html /index.html
+    COPY --from=desktop-js /app/loginpage/deploy/auth-config.json /auth-config.json
     COPY --from=desktop-js /app/loginpage/deploy/noconnect.html /editors/webext/noconnect.html
 
     COPY desktop-apps/common/converter/* /converter/
