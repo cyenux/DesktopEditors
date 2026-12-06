@@ -1,37 +1,25 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Euro-Office contributors
+# SPDX-FileCopyrightText: Halo Business
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# Usage: test-plan.sh <build.yml>. Runs the plan step for each event and checks the brands,
-# then checks that ci-result runs on every run and only passes when all needed jobs succeeded.
+# Usage: test-plan.sh <build.yml>. Runs the plan step and checks the single
+# halo-office brand, then checks version parsing and ci-result gating.
 set -euo pipefail
 wf=$1; dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
 yq '.jobs.plan.steps[0].run' "$wf" > "$dir/run.sh"
 export BRANDS=$(yq '.jobs.plan.steps[0].env.BRANDS' "$wf")
-mkdir "$dir/bin"; printf '#!/bin/sh\nprintf "%%s\\n" $LABELS\n' > "$dir/bin/gh"; chmod +x "$dir/bin/gh"
 fail=0
-check() { # event head_ref labels expected
-  out=$(GITHUB_EVENT_NAME=$1 HEAD_REF=$2 LABELS=$3 PR=1 GITHUB_REPOSITORY=x/y GITHUB_OUTPUT=$dir/out PATH="$dir/bin:$PATH" bash "$dir/run.sh" >/dev/null && sed -n 's/^brands=//p' "$dir/out" | jq -r 'map(.name) | join(",")')
+check() { # event head_ref expected
+  out=$(GITHUB_EVENT_NAME=$1 HEAD_REF=$2 GITHUB_OUTPUT=$dir/out bash "$dir/run.sh" >/dev/null && sed -n 's/^brands=//p' "$dir/out" | jq -r 'map(.name) | join(",")')
   rm -f "$dir/out"
-  if [[ "$out" == "$4" ]]; then echo "ok   $1 ${2:--} [$3] -> $out"; else echo "FAIL $1 ${2:--} [$3] -> $out, want $4"; fail=1; fi
+  if [[ "$out" == "$3" ]]; then echo "ok   $1 ${2:--} -> $out"; else echo "FAIL $1 ${2:--} -> $out, want $3"; fail=1; fi
 }
-both=euro-office,nextcloud-office
-check pull_request feat/x "" euro-office
-check pull_request feat/x "bug enhancement" euro-office
-check pull_request feat/x "bug full-build" $both
-check pull_request feat/x "full-build-x" euro-office
-check pull_request release/v9.3.9 "" $both
-check pull_request renovate/vue "" $both
-check pull_request chore/nightly-submodule-bump "" $both
-check push "" "" $both
-check workflow_dispatch "" "" $both
-
-# In-app updates: releases of both brands, the updater-test feed only for euro-office
-GITHUB_EVENT_NAME=push HEAD_REF= LABELS= PR=1 GITHUB_REPOSITORY=x/y GITHUB_OUTPUT=$dir/out PATH="$dir/bin:$PATH" bash "$dir/run.sh" >/dev/null
-for want in 'updater=["euro-office","nextcloud-office"]' 'updater_test=["euro-office"]'; do
-  if grep -qxF "$want" "$dir/out"; then echo "ok   push -> $want"; else echo "FAIL push: no $want in plan outputs"; fail=1; fi
-done
-rm -f "$dir/out"
+check pull_request feat/x halo-office
+check pull_request release/v9.3.9 halo-office
+check push "" halo-office
+check workflow_dispatch "" halo-office
 
 # version: a tag version.sh rejects must fail the step, not leave empty versions
 yq '.jobs.version.steps[] | select(.id == "meta") | .run' "$wf" > "$dir/version.sh"

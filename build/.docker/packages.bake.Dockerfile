@@ -11,13 +11,13 @@
 
 FROM ubuntu:24.04 AS package
 
-    ARG COMPANY_NAME
-    ARG COMPANY_NAME_LOW
-    ARG PRODUCT_NAME
-    # Maintainer/Vendor of the .deb/.rpm. Defaults mirror desktop-apps/package/Makefile;
-    # an empty ENV would override its ?= defaults, so these must not be blank.
-    ARG PUBLISHER_NAME="Euro-Office"
-    ARG PUBLISHER_URL="https://github.com/Euro-Office/DesktopEditors"
+    ARG COMPANY_NAME="Halo Business"
+    ARG COMPANY_NAME_LOW="halo-business"
+    ARG PRODUCT_NAME="Halo Office"
+    ARG THEME="halo-office"
+    # Maintainer/Vendor of the .deb/.rpm. Defaults mirror desktop-apps/package/Makefile.
+    ARG PUBLISHER_NAME="Halo Business"
+    ARG PUBLISHER_URL=""
     ARG SUPPORT_MAIL=""
     ARG BRANDING_DIR
     ARG PRODUCT_VERSION
@@ -34,6 +34,7 @@ FROM ubuntu:24.04 AS package
     ENV PUBLISHER_URL=${PUBLISHER_URL}
     ENV SUPPORT_MAIL=${SUPPORT_MAIL}
     ENV BUILD_NUMBER=${BUILD_NUMBER}
+    ENV THEME=${THEME}
     ENV OUT_BASE=${OUT_BASE}
     ENV BUNDLE_BASE=${BUNDLE_BASE}
     ENV OUT_DIR=${OUT_DIR}

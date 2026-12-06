@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: Euro-Office contributors
+# SPDX-FileCopyrightText: Halo Business
 
-# Stages a built desktop-sdk output tree for the Euro-Office-arm Xcode build.
+# Stages a built desktop-sdk output tree for the macOS Xcode build.
 #
 # Mirrors the "overlay the common payload + generate fonts/theme thumbnails"
 # portion of the Linux Docker stage (desktop-apps/.docker/desktop-apps.bake.Dockerfile)
@@ -76,7 +77,7 @@ for tool in x2t allfontsgen allthemesgen; do
 done
 
 NOTICE_FILES="LICENSE LICENSE-CC.txt 3DPARTYLICENSE NOTICE MODIFICATIONS.txt"
-for f in index.html editors fonts providers converter ${NOTICE_FILES}; do
+for f in index.html auth-config.json editors fonts providers converter ${NOTICE_FILES}; do
     if [ ! -e "${PAYLOAD_DIR}/${f}" ]; then
         echo "error: ${PAYLOAD_DIR}/${f} not found - build/extract the desktop-common" 1>&2
         echo "web payload first (see Prerequisites in build/macos/README.md for the" 1>&2
@@ -87,8 +88,9 @@ done
 
 echo "==> Merging web payload"
 cp "${PAYLOAD_DIR}/index.html" "${STAGE_DIR}/index.html"
+cp "${PAYLOAD_DIR}/auth-config.json" "${STAGE_DIR}/auth-config.json"
 for f in ${NOTICE_FILES}; do cp "${PAYLOAD_DIR}/${f}" "${STAGE_DIR}/"; done
-rm -rf "${STAGE_DIR}/editors" "${STAGE_DIR}/fonts" "${STAGE_DIR}/providers"
+rm -rf "${STAGE_DIR}/editors" "${STAGE_DIR}/fonts" "${STAGE_DIR}/providers" "${STAGE_DIR}/converter/templates" "${STAGE_DIR}/converter/empty"
 cp -R "${PAYLOAD_DIR}/editors" "${STAGE_DIR}/editors"
 cp -R "${PAYLOAD_DIR}/fonts" "${STAGE_DIR}/fonts"
 cp -R "${PAYLOAD_DIR}/providers" "${STAGE_DIR}/providers"
@@ -148,4 +150,4 @@ mv -f "${STAGE_DIR}/converter/allfontsgen" "${STAGE_DIR}/converter/allthemesgen"
 
 echo ""
 echo "Staging complete: ${STAGE_DIR}"
-echo "Ready for: xcodebuild -project desktop-apps/macos/Euro-Office.xcodeproj -scheme Euro-Office-arm EO_MAC_STAGE_DIR=${STAGE_DIR} CONFIGURATION_BUILD_DIR=${REPO_ROOT}/build/macos/out build"
+echo "Ready for: xcodebuild -project desktop-apps/macos/Euro-Office.xcodeproj -scheme Euro-Office-arm EO_MAC_STAGE_DIR=${STAGE_DIR} CONFIGURATION_BUILD_DIR=$(dirname "${REPO_ROOT}")/.halo-build/out PRODUCT_NAME=\"Halo Office\" PRODUCT_BUNDLE_IDENTIFIER=com.halobusiness.halo-office build"
