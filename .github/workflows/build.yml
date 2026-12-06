@@ -78,6 +78,7 @@ jobs:
       ref_name: ${{ steps.meta.outputs.ref_name }}
       sha_short: ${{ steps.meta.outputs.sha_short }}
       update_version: ${{ steps.meta.outputs.update_version }}
+      display_version: ${{ steps.meta.outputs.display_version }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -95,6 +96,14 @@ jobs:
             versions=$(build/version.sh --dev "$GITHUB_RUN_NUMBER")
           fi
           echo "$versions" | tee -a "$GITHUB_OUTPUT"
+          product_version=$(printf '%s\n' "$versions" | sed -n 's/^product_version=//p')
+          build_number=$(printf '%s\n' "$versions" | sed -n 's/^build_number=//p')
+          case "$build_number" in
+            0)   display_version="$product_version" ;;
+            0~*) display_version="${product_version}-${build_number#0~}" ;;
+            *)   display_version="${product_version}-${build_number}" ;;
+          esac
+          echo "display_version=$display_version" | tee -a "$GITHUB_OUTPUT"
 
   build-common:
     name: build-common (${{ matrix.brand.name }})
@@ -584,7 +593,7 @@ jobs:
       SDK_BUILD_DIR: ${{ github.workspace }}/build-mac-sdk
       DERIVED_DATA_DIR: ${{ github.workspace }}/DerivedData
       CCACHE_DIR: /Users/runner/.ccache
-      DMG_PATH: build/macos/out/${{ matrix.brand.package_name }}-${{ needs.version.outputs.product_version }}-${{ needs.version.outputs.build_number }}-macos-arm64.dmg
+      DMG_PATH: build/macos/out/${{ matrix.brand.package_name }}-${{ needs.version.outputs.display_version }}-macos-arm64.dmg
     steps:
       - name: Checkout repository (with submodules)
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -635,6 +644,7 @@ jobs:
       - name: Build desktop-sdk
         env:
           CORE_PYTHON: python3
+          PRODUCT_VERSION: ${{ needs.version.outputs.product_version }}
         run: |
           ./desktop-apps/scripts/build.sh --build-dir "${SDK_BUILD_DIR}" \
             --third-party-dir "${EO_3RDPARTY}" --ccache \
@@ -660,7 +670,8 @@ jobs:
           ./desktop-apps/macos/apply-branding.sh \
             --company-name "${{ matrix.brand.company_name }}" \
             --product-name "${{ matrix.brand.product_name }}" \
-            --version "${{ needs.version.outputs.product_version }}"
+            --version "${{ needs.version.outputs.product_version }}" \
+            --bundle-version "${{ needs.version.outputs.display_version }}"
 
       - name: Build the Xcode project
         run: |

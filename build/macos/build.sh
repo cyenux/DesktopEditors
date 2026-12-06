@@ -64,6 +64,12 @@ while [ $# -gt 0 ]; do
     esac
 done
 
+case "${BUILD_NUMBER}" in
+    0)   DISPLAY_VERSION="${PRODUCT_VERSION}" ;;
+    0~*) DISPLAY_VERSION="${PRODUCT_VERSION}-${BUILD_NUMBER#0~}" ;;
+    *)   DISPLAY_VERSION="${PRODUCT_VERSION}-${BUILD_NUMBER}" ;;
+esac
+
 mkdir -p "${HALO_BUILD_DIR}"
 HALO_BUILD_DIR="$(cd "${HALO_BUILD_DIR}" && pwd)"
 
@@ -160,7 +166,7 @@ if [ "${SKIP_SDK}" -eq 0 ]; then
 
     (
         cd "${REPO_ROOT}"
-        ./desktop-apps/scripts/build.sh \
+        PRODUCT_VERSION="${PRODUCT_VERSION}" ./desktop-apps/scripts/build.sh \
             --build-dir "${SDK_BUILD_DIR}" \
             --third-party-dir "${EO_3RDPARTY}" \
             --ccache \
@@ -180,7 +186,8 @@ echo "==> [4/7] Regenerating branding assets and patching Info.plist"
 "${REPO_ROOT}/desktop-apps/macos/apply-branding.sh" \
     --company-name "${COMPANY_NAME}" \
     --product-name "${PRODUCT_NAME}" \
-    --version "${PRODUCT_VERSION}"
+    --version "${PRODUCT_VERSION}" \
+    --bundle-version "${DISPLAY_VERSION}"
 
 APP_PATH="${OUT_DIR}/${PRODUCT_NAME}.app"
 echo "==> [5/7] Building ${PRODUCT_NAME}.app with xcodebuild"
@@ -218,7 +225,7 @@ fi
 
 if [ "${SKIP_DMG}" -eq 0 ]; then
     echo "==> [7/7] Packaging and verifying DMG"
-    DMG_PATH="${OUT_DIR}/${PACKAGE_NAME}-${PRODUCT_VERSION}-${BUILD_NUMBER}-macos-arm64.dmg"
+    DMG_PATH="${OUT_DIR}/${PACKAGE_NAME}-${DISPLAY_VERSION}-macos-arm64.dmg"
     "${SCRIPT_DIR}/make-dmg.sh" \
         --app "${APP_PATH}" \
         --output "${DMG_PATH}" \

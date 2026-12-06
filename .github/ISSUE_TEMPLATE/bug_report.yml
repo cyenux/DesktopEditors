@@ -55,7 +55,7 @@ body:
     attributes:
       label: "Version information"
       description: "Please provide the exact version of Halo Office you are using (look at the 'About' tab in Halo Office)."
-      placeholder: "Example: 9.3.9"
+      placeholder: "Example: 0.1.0-alpha.1"
     validations:
       required: true
   - type: textarea

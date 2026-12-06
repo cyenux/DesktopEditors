@@ -17,7 +17,7 @@ variable "TAG" {
 }
 
 variable "PRODUCT_VERSION" {
-  default = "9.3.1"
+  default = "0.1.0"
 }
 
 variable "BUILD_NUMBER" {

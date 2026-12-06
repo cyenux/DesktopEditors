@@ -151,7 +151,7 @@ jobs:
 
           base, tag_ver = sys.argv[1], sys.argv[2]
           print(re.sub(
-              r'([_-])[0-9]+\.[0-9]+\.[0-9]+(?:-(?:dev\.[0-9]+|0~[A-Za-z0-9.]+|[0-9]+))?([._-](?:macos|windows|x86_64|aarch64|amd64|arm64))',
+              r'([_-])[0-9]+\.[0-9]+\.[0-9]+(?:-(?:dev\.[0-9]+|0~[A-Za-z0-9.]+|[A-Za-z0-9.]+))?([._-](?:macos|windows|x86_64|aarch64|amd64|arm64))',
               rf'\g<1>{tag_ver}\g<2>',
               base,
               count=1,
