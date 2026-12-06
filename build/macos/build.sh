@@ -20,8 +20,13 @@ PRODUCT_NAME="${PRODUCT_NAME:-Halo Office}"
 PACKAGE_NAME="${PACKAGE_NAME:-Halo-Office}"
 BUNDLE_ID="${BUNDLE_ID:-com.halobusiness.halo-office}"
 THEME="${THEME:-halo-office}"
-PRODUCT_VERSION="${PRODUCT_VERSION:-$(tr -d '[:space:]' < "${REPO_ROOT}/VERSION.txt")}"
-BUILD_NUMBER="${BUILD_NUMBER:-dev.1}"
+if [ -z "${PRODUCT_VERSION:-}" ] || [ -z "${BUILD_NUMBER:-}" ]; then
+    _ver_out="$("${REPO_ROOT}/build/version.sh" --dev 1)"
+    _default_product_version="$(printf '%s\n' "${_ver_out}" | sed -n 's/^product_version=//p')"
+    _default_build_number="$(printf '%s\n' "${_ver_out}" | sed -n 's/^build_number=//p')"
+    PRODUCT_VERSION="${PRODUCT_VERSION:-${_default_product_version}}"
+    BUILD_NUMBER="${BUILD_NUMBER:-${_default_build_number}}"
+fi
 
 usage() {
     cat <<EOF

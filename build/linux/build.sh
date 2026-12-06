@@ -25,8 +25,13 @@ done
 
 REGISTRY="${REGISTRY:-ghcr.io/halo-business}"
 TAG="${TAG:-latest}"
-PRODUCT_VERSION=$(cat ../../VERSION.txt)
-BUILD_NUMBER="${BUILD_NUMBER:-dev.0}"
+if [ -z "${PRODUCT_VERSION:-}" ] || [ -z "${BUILD_NUMBER:-}" ]; then
+    _ver_out="$(../version.sh --dev 0)"
+    _default_product_version="$(printf '%s\n' "${_ver_out}" | sed -n 's/^product_version=//p')"
+    _default_build_number="$(printf '%s\n' "${_ver_out}" | sed -n 's/^build_number=//p')"
+    PRODUCT_VERSION="${PRODUCT_VERSION:-${_default_product_version}}"
+    BUILD_NUMBER="${BUILD_NUMBER:-${_default_build_number}}"
+fi
 BRANDING_DIR="../"
 COMPANY_NAME="${COMPANY_NAME:-Halo Business}"
 PRODUCT_NAME="${PRODUCT_NAME:-Halo Office}"
