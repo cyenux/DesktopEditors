@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: Euro-Office contributors
+# SPDX-FileCopyrightText: Halo Business
 
-# Packages a built Euro-Office.app into a distributable .dmg, using appdmg
+# Packages a built macOS .app into a distributable .dmg, using appdmg
 # and the config/assets in desktop-apps/macos/fastlane/resources/. Not part
 # of the three build steps in build/macos/README.md - this is an optional
 # extra step, run after the Xcode build produces a real .app.
@@ -17,7 +18,7 @@ usage() {
 Usage: $(basename "$0") --app <path-to-.app> --output <path-to-.dmg> [--title <name>]
 
 Required:
-  --app <path>      The built .app bundle to package (e.g. build/macos/out/Euro-Office.app).
+  --app <path>      The built .app bundle to package (e.g. Halo Office.app).
   --output <path>   Where to write the resulting .dmg.
 
 Optional:

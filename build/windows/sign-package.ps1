@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
     Sign and package Windows builds on the signing server.
@@ -36,8 +36,7 @@
 
 .PARAMETER Brand
     Brand matrix name to process. Wildcards allowed. CI only produces bundles
-    for brands with `sign: true` (nextcloud-office); euro-office is released
-    unsigned straight from CI.
+    for builds with `sign: true`.
 
 .PARAMETER Arch
     Arch matrix name to process (amd64, arm64). Wildcards allowed; default all.
@@ -63,13 +62,13 @@
     is deeply nested and staging copies it once more.
 
 .EXAMPLE
-    # Nextcloud Office builds of the latest run for a release tag, cert by thumbprint:
+    # Sign builds of the latest run for a release tag, cert by thumbprint:
     $env:GH_TOKEN = '<token with actions:read>'
     .\build\windows\sign-package.ps1 -Tag v9.3.1 -CertThumbprint 0123...CDEF
 
 .EXAMPLE
     # Only the x64 build of a specific run:
-    .\build\windows\sign-package.ps1 -RunId 1234567890 -Arch amd64 -CertName "Nextcloud GmbH"
+    .\build\windows\sign-package.ps1 -RunId 1234567890 -Arch amd64 -CertName "Halo Business"
 
 .EXAMPLE
     # Bundle copied over by hand:
@@ -77,11 +76,11 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Repo            = 'Euro-Office/DesktopEditors',
+    [string]$Repo            = 'halo-business/DesktopEditors',
     [string]$Workflow        = 'build.yml',
     [string]$RunId           = '',
     [string]$Tag             = '',
-    [string]$Brand           = 'nextcloud-office',
+    [string]$Brand           = 'halo-office',
     [string]$Arch            = '*',
     [string[]]$BundlePath    = @(),
 
@@ -90,7 +89,7 @@ param(
     [string]$TimestampServer = 'http://timestamp.digicert.com',
     [string[]]$SignArgs      = @(),
 
-    [string]$WorkDir         = "$env:SystemDrive\eo-sign",
+    [string]$WorkDir         = "$env:SystemDrive\halo-sign",
     [string]$OutDir          = (Join-Path (Get-Location) 'signed'),
     [string]$InnoRoot        = "${env:ProgramFiles(x86)}\Inno Setup 6",
     [string]$SevenZipRoot    = 'C:\Program Files\7-Zip',
