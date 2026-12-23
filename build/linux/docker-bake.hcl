@@ -5,7 +5,7 @@ variable "GIT_COMMIT" {
 } 
 
 variable "REGISTRY" {
-  default = "ghcr.io/euro-office"
+  default = "ghcr.io/halo-business"
 }
 
 variable "TAG" {
@@ -13,7 +13,7 @@ variable "TAG" {
 }
 
 variable "PRODUCT_VERSION" {
-  default = "9.3.1"
+  default = "0.1.0"
 }
 
 variable "BUILD_NUMBER" {
@@ -51,7 +51,7 @@ variable "BRANDING_DIR" {
 }
 
 variable "COMPANY_NAME" {
-  default = "Euro-Office"
+  default = "Halo Business"
 }
 
 variable "COMPANY_NAME_LOW" {
@@ -59,16 +59,20 @@ variable "COMPANY_NAME_LOW" {
 }
 
 variable "PRODUCT_NAME" {
-  default = "Desktop Editors"
+  default = "Halo Office"
+}
+
+variable "THEME" {
+  default = "halo-office"
 }
 
 # Maintainer/Vendor written into the .deb/.rpm metadata.
 variable "PUBLISHER_NAME" {
-  default = "Euro-Office"
+  default = "Halo Business"
 }
 
 variable "PUBLISHER_URL" {
-  default = "https://github.com/Euro-Office/DesktopEditors"
+  default = ""
 }
 
 variable "SUPPORT_MAIL" {
@@ -104,6 +108,7 @@ target "_common" {
     PRODUCT_NAME        = "${PRODUCT_NAME}"
     COMPANY_NAME        = "${COMPANY_NAME}"
     COMPANY_NAME_LOW    = "${COMPANY_NAME_LOW}"
+    THEME               = "${THEME}"
   }
 }
 

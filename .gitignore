@@ -6,3 +6,5 @@ build/linux/deploy/
 .build/
 build/linux/core-package/
 build/core-wasm-package/
+build/macos/out/
+*.DS_Store

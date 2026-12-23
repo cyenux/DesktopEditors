@@ -1,19 +1,6 @@
-# This workflow is provided via the organization template repository
-#
-# https://github.com/Euro-Office/.github
-# https://docs.github.com/en/actions/learn-github-actions/sharing-workflows-with-your-organization
-#
-# Checks the ONLYOFFICE licence notices (upstream headers, our block on
-# upstream files we changed, the SPDX pair on new files, the licence files)
-# with the header gates of licence-modification-tooling, on pull requests to
-# and pushes of the default branch only (older stable branches predate the
-# notices), forks included. Only for the component repositories listed in its
-# relicence.conf.
-# Details:
-# https://github.com/Euro-Office/.github/blob/main/actions/licence/action.yml
-#
-# SPDX-FileCopyrightText: 2026 Euro-Office contributors
-# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: Euro-Office contributors
+# SPDX-FileCopyrightText: Halo Business
+# SPDX-License-Identifier: AGPL-3.0-only
 
 name: Licence notices
 
@@ -36,6 +23,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - uses: Euro-Office/.github/actions/licence@main # zizmor: ignore[unpinned-uses] organization action, pins the tooling itself
+      - name: Verify AGPL notices and SPDX headers
+        run: |
+          set -euo pipefail
+          for f in LICENSE MODIFICATIONS.txt REUSE.toml; do
+            test -s "$f" || { echo "Missing $f" >&2; exit 1; }
+          done
+          grep -q "Halo Business" MODIFICATIONS.txt
+          grep -q "Ascensio System SIA" MODIFICATIONS.txt
+          grep -q "Euro-Office" MODIFICATIONS.txt
+          grep -q "Halo Business" REUSE.toml
+          for f in build/macos/build.sh build/macos/stage.sh build/macos/make-dmg.sh build/linux/build.sh .github/workflows/build.yml; do
+            grep -q "SPDX-License-Identifier:" "$f" || { echo "Missing SPDX-License-Identifier in $f" >&2; exit 1; }
+          done

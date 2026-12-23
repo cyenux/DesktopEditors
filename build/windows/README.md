@@ -101,22 +101,12 @@ then at `<RepoRoot>\desktopeditors`.
 
 ## Code signing
 
-Only **Nextcloud Office** is signed. **Euro-Office** is packaged unsigned on
-CI and published to the GitHub release as-is. Which brand gets signed is set
-by `sign:` in the `build-windows` matrix.
+Halo Office packages are built unsigned on CI and published to the GitHub release as-is (`sign: false` in `build-windows`).
 
-The signing certificate lives on a separate signing server. The installer must
-be built from signed binaries and is itself signed, so for these brands CI
-builds no packages at all and the server does all packaging:
+If you use a separate signing server:
 
-1. For brands with `sign: true`, CI runs `build.ps1 -SkipPackaging
-   -SigningBundle ...` and uploads `windows-signing-bundle-<brand>-<arch>`
-   instead of `windows-packages-<brand>-<arch>`. It is a tar holding the install tree
-   (`desktopeditors\`), the `desktop-apps` packaging scripts and Inno project,
-   the VC++ redistributable, and a `signing-bundle.json` manifest (version, arch,
-   target, names, commit).
-2. On the signing server, **`sign-package.ps1`** downloads those artifacts with
-   the GitHub CLI and, for each bundle, runs:
+1. Build with `build.ps1 -SkipPackaging -SigningBundle ...` to produce `windows-signing-bundle-<arch>.tar`, holding the install tree (`desktopeditors\`), the `desktop-apps` packaging scripts and Inno project, the VC++ redistributable, and a `signing-bundle.json` manifest (version, arch, target, names, commit).
+2. On the signing server, **`sign-package.ps1`** runs:
    - `make.ps1 -Sign`: stages the tree, signs every `.exe`/`.dll`, and
      regenerates the VLC plugin cache (it must be generated *after* signing)
    - `make_zip.ps1`: builds the ZIP from the signed tree
@@ -133,9 +123,9 @@ without submodules is enough). Everything else comes from the bundle, so it
 matches the build.
 
 ```powershell
-$env:GH_TOKEN = '<token with actions:read on Euro-Office/DesktopEditors>'
+$env:GH_TOKEN = '<token with actions:read>'
 
-# Nextcloud Office (default -Brand), all arches, latest run for a release tag:
+# Latest run for a release tag, cert by thumbprint:
 .\build\windows\sign-package.ps1 -Tag v9.3.1 -CertThumbprint <sha1>
 
 # One arch of a specific run:
@@ -151,7 +141,7 @@ digests and an RFC 3161 timestamp (`-TimestampServer`). For any other setup,
 such as a dlib-based signer like Azure Trusted Signing, pass the full signtool
 argument list with `-SignArgs`. It goes to both `make.ps1` and `make_inno.ps1`.
 
-Keep `-WorkDir` short (default `%SystemDrive%\eo-sign`). The editors tree is
+Keep `-WorkDir` short (default `%SystemDrive%\halo-sign`). The editors tree is
 deeply nested and would otherwise run into the 260-character path limit.
 Staging the Inno language files writes to the Inno install directory, so run
 the script elevated, or run it once elevated to stage those files.

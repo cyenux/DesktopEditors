@@ -1,130 +1,124 @@
 # Building on macOS
 
-Building on macOS is a few separate steps: build `desktop-sdk` natively, stage
-the result, apply branding/version, then build the Xcode project.
-`build/macos/stage.sh` handles the staging step — overlaying the web payload
-onto a built `desktop-sdk` tree and generating fonts/theme thumbnails. It does
-**not** build `desktop-sdk` itself, and it does **not** run the Xcode build.
+Building Halo Office for macOS ARM64 can be done in one command with **`build/macos/build.sh`**, or step by step using `desktop-apps/scripts/build.sh`, `build/macos/stage.sh`, `xcodebuild`, and `build/macos/make-dmg.sh`.
 
-> New here? Read the **[build overview](../README.md)** first — it explains the
-> three CI jobs, the common payload, vcpkg, and caching, none of which are
-> repeated below.
+> New here? Read the **[build overview](../README.md)** first — it explains the common payload, vcpkg, and caching.
 
 ## Prerequisites
 
 - Xcode with the `Euro-Office-arm` scheme (`desktop-apps/macos/Euro-Office.xcodeproj`).
-- **CMake**, **Ninja**, and **vcpkg** (bootstrapped) on `PATH`.
-- Homebrew `autoconf`, `automake`, GNU `libtool` (not Apple's `/usr/bin/libtool`),
-  and `pkg-config` — needed by vcpkg's `hunspell` port.
-- The submodules checked out (see the [overview](../README.md#prerequisites-all-platforms)),
-  including `core-fonts`.
-- Docker, for building the [common payload](../README.md#the-common-payload-again)
-  locally. Use `type=tar`, not the default `type=local` — `type=local` is known
-  to hang indefinitely on Docker Desktop's macOS/virtiofs backend for this many
-  small files (confirmed stuck, not just slow), and `type=tar` is also what CI
-  already uses:
-  ```bash
-  docker buildx bake desktop-common --set desktop-common.output=type=tar,dest=./build/deploy/common.tar
-  mkdir -p build/deploy/common && tar -xf build/deploy/common.tar -C build/deploy/common
-  ```
+- **CMake**, **Ninja**, and **vcpkg** (bootstrapped, or auto-bootstrapped by `build/macos/build.sh`).
+- Homebrew `autoconf`, `automake`, GNU `libtool` (not Apple's `/usr/bin/libtool`), `pkg-config`, `ccache`, `jq`, and Node.js (`npx` for `appdmg`).
+- The submodules checked out (`git submodule update --init --recursive`), including `core-fonts`.
+- Docker (or Kiri / Buildx) for building the `desktop-common` web payload with `type=tar` (avoid `type=local` on macOS virtiofs, which can stall on many small files).
 
-## The steps
+## Quick start (one-shot build)
 
-Set these once and reuse them across all the steps below:
+Run from the **repository root**:
+
 ```bash
-REPO=/path/to/your/checkout
-VCPKG=/path/to/vcpkg
-EO_3RDPARTY=/path/to/3rdparty-cache
-STAGE=/path/to/staging-root  # arbitrary, doesn't need to exist yet - step 1 creates it
+./build/macos/build.sh
 ```
 
-1. **Build `desktop-sdk`** (the native `ascdocumentscore.framework`, the 3
-   `editors_helper*.app` bundles) against core (`x2t`, every converter,
-   `ooxmlsignature.framework`, `allfontsgen`/`allthemesgen`), with
-   desktop-apps' build script:
+`build.sh` keeps all intermediate caches and outputs outside the git working tree under `../.halo-build/` (`HALO_BUILD_DIR`), so `git status` stays clean:
+
+- `../.halo-build/vcpkg` — bootstrapped vcpkg
+- `../.halo-build/halo-3rdparty` — prebuilt/built 3rd-party dependencies (`EO_3RDPARTY`)
+- `../.halo-build/build-mac-sdk` — CMake build directory for `core` and `desktop-sdk`
+- `../.halo-build/macos-stage` — staged frameworks, `converter/`, `editors/`, `fonts/`, `providers/`
+- `../.halo-build/ccache` — ccache directory (`10G` max)
+- `../.halo-build/DerivedData` — Xcode DerivedData
+- `../.halo-build/common` — extracted `desktop-common` payload
+- `../.halo-build/out` — final `Halo Office.app` and `Halo-Office-<version>-<build>-macos-arm64.dmg`
+
+Useful flags:
+
+- `--skip-common` — reuse existing `../.halo-build/common`
+- `--skip-sdk` — reuse existing `../.halo-build/macos-stage` native binaries
+- `--skip-dmg` — build `Halo Office.app` only without creating the DMG
+- `--builder <name>` — specify the `docker buildx` builder (auto-detects `kiri-build` if present)
+
+## Manual steps
+
+Set these once and reuse them across all steps:
+
+```bash
+REPO=/path/to/DesktopEditors
+HALO_BUILD="$(dirname "${REPO}")/.halo-build"
+VCPKG="${HALO_BUILD}/vcpkg"
+EO_3RDPARTY="${HALO_BUILD}/halo-3rdparty"
+STAGE="${HALO_BUILD}/macos-stage"
+OUT="${HALO_BUILD}/out"
+```
+
+1. **Build the common payload**:
+   ```bash
+   ./build/fetch-core-wasm.sh
+   cd build
+   CORE_WASM_PACKAGE=./core-wasm-package \
+   COMPANY_NAME="Halo Business" PRODUCT_NAME="Halo Office" THEME="halo-office" \
+   docker buildx bake --allow=fs.read=.. -f ./docker-bake.hcl desktop-common \
+     --set '*.context=..' \
+     --set desktop-common.output=type=tar,dest=./deploy/common.tar
+   cd ..
+   mkdir -p "${HALO_BUILD}/common"
+   tar -xf build/deploy/common.tar -C "${HALO_BUILD}/common"
+   ```
+
+2. **Build `desktop-sdk`** against `core`:
    ```bash
    VCPKG_ROOT="${VCPKG}" "${REPO}/desktop-apps/scripts/build.sh" \
-     --build-dir build-mac-sdk --third-party-dir "${EO_3RDPARTY}" \
+     --build-dir "${HALO_BUILD}/build-mac-sdk" \
+     --third-party-dir "${EO_3RDPARTY}" \
+     --ccache \
      -- -DEO_CORE_OUTPUT_DIR="${STAGE}/converter" -DEO_CORE_TOOLS_DIR="${STAGE}/converter"
    ```
-   It downloads the prebuilt core for the `core` checkout when the build cache
-   has it, and builds core first otherwise, or when `core` has local changes.
-   The first run fetches boost/openssl/icu/cef (and v8, when building core) via
-   `build_3rdparty.py` — expect this to take a while and need several GB free.
-   Confirm it worked: `${STAGE}/ascdocumentscore.framework`,
-   `${STAGE}/ooxmlsignature.framework`, `${STAGE}/editors_helper.app`
-   (+ GPU/Renderer variants), and `${STAGE}/converter/x2t` should all exist.
-2. **Stage it** — this is what `stage.sh` automates:
+
+3. **Stage web payload, fonts, and theme thumbnails**:
    ```bash
-   "${REPO}/build/macos/stage.sh" --stage-dir "${STAGE}"
+   "${REPO}/build/macos/stage.sh" \
+     --stage-dir "${STAGE}" \
+     --payload-dir "${HALO_BUILD}/common"
    ```
-   (`--payload-dir` and `--core-fonts-dir` default to `build/deploy/common` and
-   `core-fonts` under the repo root — override with flags or the matching env
-   vars if yours live elsewhere.)
-3. **Apply branding/version** — patches the committed `Info.plist` in place
-   with the company/product name and version to actually ship. Run this every
-   time: the committed file is just whatever was last checked in, and nothing
-   else keeps it in sync, so don't rely on it already being correct.
+
+4. **Apply branding/version**:
    ```bash
+   "${REPO}/desktop-apps/macos/regenerate-branding-assets.sh"
    "${REPO}/desktop-apps/macos/apply-branding.sh" \
-     --company-name Euro-Office \
-     --product-name Euro-Office \
+     --company-name "Halo Business" \
+     --product-name "Halo Office" \
      --version "$(cat "${REPO}/VERSION.txt")"
    ```
-   This is exactly what CI's own "Apply branding" step in `build-macos` runs
-   before `xcodebuild` — patches `NSHumanReadableCopyright`/`CFBundleName`/
-   `CFBundleShortVersionString`. Use different `--company-name`/`--product-name`
-   values to build a different brand (e.g. nextcloud-office).
-4. **Build the Xcode project**, pointed at the staged tree:
+
+5. **Build the Xcode project**:
    ```bash
    xcodebuild -project "${REPO}/desktop-apps/macos/Euro-Office.xcodeproj" \
      -scheme Euro-Office-arm -configuration Release \
+     -derivedDataPath "${HALO_BUILD}/DerivedData" \
      EO_MAC_STAGE_DIR="${STAGE}" \
-     CONFIGURATION_BUILD_DIR="${REPO}/build/macos/out" \
+     CONFIGURATION_BUILD_DIR="${OUT}" \
+     PRODUCT_NAME="Halo Office" \
+     PRODUCT_BUNDLE_IDENTIFIER="com.halobusiness.halo-office" \
      build
    ```
-   `Euro-Office.app` lands directly at `${REPO}/build/macos/out/Euro-Office.app` —
-   without `CONFIGURATION_BUILD_DIR`, Xcode uses its default DerivedData
-   location instead (`~/Library/Developer/Xcode/DerivedData/Euro-Office-<hash>/Build/Products/<configuration>/`).
-5. **(Optional) Package a DMG installer** — `make-dmg.sh` packages the built
-   `.app` into a distributable `.dmg` (app + `/Applications` symlink,
-   background graphic), using [`appdmg`](https://github.com/LinusU/node-appdmg)
-   and the config/assets in `desktop-apps/macos/fastlane/resources/`. Needs
-   Node/npm on `PATH` (not required for steps 1-4) — CI's macOS runners have
-   it by default.
+
+6. **Clean case-sensitive FS collision & verify signature**:
+   On a case-sensitive APFS source volume, an empty `Contents/Resources/license` directory collides with `Contents/Resources/LICENSE` when copying into a case-insensitive DMG image:
    ```bash
+   rmdir "${OUT}/Halo Office.app/Contents/Resources/license" 2>/dev/null || true
+   codesign --verify --deep --strict "${OUT}/Halo Office.app"
+   ```
+
+7. **Package and verify the DMG**:
+   ```bash
+   DMG_PATH="${OUT}/Halo-Office-$(cat "${REPO}/VERSION.txt")-dev.1-macos-arm64.dmg"
    "${REPO}/build/macos/make-dmg.sh" \
-     --app "${REPO}/build/macos/out/Euro-Office.app" \
-     --output "${REPO}/build/macos/out/Euro-Office-DesktopEditors-9.3.5-1-macos-arm64.dmg"
+     --app "${OUT}/Halo Office.app" \
+     --output "${DMG_PATH}" \
+     --title "Halo Office"
+   hdiutil verify "${DMG_PATH}"
    ```
 
 ## What `stage.sh` does
 
-In order: merge the CMake build's `package/` output into `converter/` → merge
-the web payload (`index.html`, `editors/`, `fonts/`, `providers/`, `LICENSE`,
-`LICENSE-CC.txt`, `3DPARTYLICENSE`, `NOTICE`, `MODIFICATIONS.txt`, plus
-`converter/`'s extra config/locale files) → run `allfontsgen` (native + web `AllFonts.js`, `font_selection.bin`)
-→ run `allthemesgen` (slide-theme thumbnails) → move both generator
-binaries from `converter/` to `stage-generators/` so they don't ship.
-
-Mirrors the equivalent sequence in Linux's
-`desktop-apps/.docker/desktop-apps.bake.Dockerfile` and Windows'
-`build.ps1` (step 9/9b) — **matching Windows' version specifically**, not
-Linux's: Windows passes `--allfonts-web=`/`--output-web=` to `allfontsgen`,
-Linux's Dockerfile doesn't. Omitting them silently drops the web `AllFonts.js`
-that `doctrenderer` needs, which then makes `allthemesgen` fault — Windows'
-own comment documents this exact gotcha, and it's why this script follows
-Windows' fuller flag set.
-
-## Good to know
-
-- **Verifies real output, not just exit codes.** `allfontsgen` can exit `0`
-  while writing essentially nothing — a real failure mode, not a theoretical
-  one. The script checks file sizes, not just existence or exit status, to
-  catch that class of failure.
-- **Safe to re-run.** Each run fully replaces `editors/`, `fonts/`, and
-  `providers/` from the payload dir and regenerates the font/theme data from
-  scratch, so stale content from a previous run doesn't linger. The
-  generators are moved back from `stage-generators/` for the run.
-- **`--stage-dir` must already have a built `package/`.** The script fails
-  fast with a clear message if it doesn't, rather than staging a broken tree.
+In order: restore cached generator binaries if needed → verify `x2t`, `allfontsgen`, `allthemesgen` and the web payload → merge `index.html`, `editors/`, `fonts/`, `providers/`, `LICENSE`, `LICENSE-CC.txt`, `3DPARTYLICENSE`, `NOTICE`, `MODIFICATIONS.txt`, and `converter/` → run `allfontsgen` (native + web `AllFonts.js`, `font_selection.bin`, verified by size) → run `allthemesgen` (slide-theme thumbnails) → move generator binaries out of `converter/` into `stage-generators/` so they do not ship.

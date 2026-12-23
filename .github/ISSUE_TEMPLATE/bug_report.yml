@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Euro-Office contributors
-# Modified by Euro-Office contributors, see MODIFICATIONS.txt
+# SPDX-FileCopyrightText: Halo Business
+# Modified by Halo Business, see MODIFICATIONS.txt
 
 name: "Bug report"
 description: "Use this template if you're running into issues with Windows, macOS, or Linux (native package) version."
@@ -9,7 +10,7 @@ body:
     attributes:
       label: "This issue is unique."
       options:
-      - label: "I have used the [search tool](https://github.com/Euro-Office/DesktopEditors/issues?q=) and did not find an issue describing my bug."
+      - label: "I have searched existing issues and did not find an issue describing my bug."
         required: true
   - type: dropdown
     id: os
@@ -53,8 +54,8 @@ body:
     id: version
     attributes:
       label: "Version information"
-      description: "Please provide the exact version of the app you are using. If you don't know it, look at the 'About' tab in the ONLYOFFICE Desktop Editors. Before submitting an issue, ensure you are using the [latest version of the app](https://www.onlyoffice.com/en/download-desktop.aspx)."
-      placeholder: "Example: 6.3.1.56"
+      description: "Please provide the exact version of Halo Office you are using (look at the 'About' tab in Halo Office)."
+      placeholder: "Example: 0.1.0-alpha.1"
     validations:
       required: true
   - type: textarea

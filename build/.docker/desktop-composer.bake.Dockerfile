@@ -6,8 +6,9 @@
 
 # The licence files, NOTICE and the combined MODIFICATIONS.txt for the Windows and macOS payload
 FROM ubuntu:24.04 AS notices
-    ARG COMPANY_NAME
-    ARG PRODUCT_NAME
+    ARG COMPANY_NAME="Halo Business"
+    ARG PRODUCT_NAME="Halo Office"
+    ARG THEME="halo-office"
     ARG PRODUCT_VERSION
     ARG BUILD_NUMBER
     ARG BUILD_COMMITS
@@ -28,6 +29,7 @@ FROM ubuntu:24.04 AS notices
     COPY desktop-apps/package/ /src/desktop-apps/package/
     RUN make -C /src/desktop-apps/package notices NOTICES_DIR=/notices \
             COMPANY_NAME="${COMPANY_NAME}" PRODUCT_NAME="${PRODUCT_NAME}" \
+            THEME="${THEME}" \
             PRODUCT_VERSION="${PRODUCT_VERSION}" BUILD_NUMBER="${BUILD_NUMBER}" BUILD_COMMITS="${BUILD_COMMITS}"
 
 FROM scratch AS desktop-common
@@ -40,12 +42,12 @@ FROM scratch AS desktop-common
     COPY --from=web-apps --exclude=web-apps/apps/*/mobile ${BUILD_ROOT} /editors/
 
     COPY --from=desktop-js /app/loginpage/deploy/index.html /index.html
+    COPY --from=desktop-js /app/loginpage/deploy/auth-config.json /auth-config.json
     COPY --from=desktop-js /app/loginpage/deploy/noconnect.html /editors/webext/noconnect.html
 
     COPY desktop-apps/common/converter/* /converter/
     # Cloud providers shown in the "Connect to cloud" dialog.
-    COPY desktop-apps/common/loginpage/providers/nextcloud /providers/nextcloud
-    COPY desktop-apps/common/loginpage/providers/opencloud /providers/opencloud
+    COPY desktop-apps/common/loginpage/providers/halo-business /providers/halo-business
     COPY desktop-apps/common/templates /converter/templates
 
     COPY desktop-sdk/ChromiumBasedEditors/resources/ /editors/sdkjs/common/Images/
@@ -57,12 +59,14 @@ FROM scratch AS desktop-common
     COPY dictionaries/ /dictionaries
     
 
-    COPY core-fonts/opensans   /fonts
-    COPY core-fonts/asana      /fonts/asana
-    COPY core-fonts/caladea    /fonts/caladea
-    COPY core-fonts/crosextra  /fonts/crosextra
-    COPY core-fonts/openoffice /fonts/openoffice
-    COPY core-fonts/ASC.ttf    /fonts/ASC.ttf
+    COPY core-fonts/opensans        /fonts
+    COPY core-fonts/asana           /fonts/asana
+    COPY core-fonts/caladea         /fonts/caladea
+    COPY core-fonts/crosextra       /fonts/crosextra
+    COPY core-fonts/openoffice      /fonts/openoffice
+    COPY core-fonts/halo-indonesian /fonts/halo-indonesian
+    COPY core-fonts/liberation      /fonts/liberation
+    COPY core-fonts/ASC.ttf         /fonts/ASC.ttf
 
     # Create sdkjs-plugins dir in scratch image
     WORKDIR /editors/sdkjs-plugins

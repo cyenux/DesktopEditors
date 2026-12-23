@@ -1,11 +1,10 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    Local Windows build for Euro-Office DesktopEditors.
+    Local Windows build for Halo Office Desktop Editors.
 
-    This mirrors the "build-windows" job of the "Build (Windows/Linux)" GitHub
-    Actions workflow, step for step, so a developer can reproduce a CI build on
-    their own machine.
+    This mirrors the "build-windows" job of the "Build" GitHub Actions workflow,
+    step for step, so a developer can reproduce a CI build on their own machine.
 
 .DESCRIPTION
     The CI pipeline has two jobs:
@@ -86,12 +85,13 @@ param(
     [switch]$BuildCommon,
 
     # Values that the workflow takes from its top-level env block.
-    [string]$ProductVersion = '9.3.1',
+    [string]$ProductVersion = '0.1.0',
     [string]$BuildNumber    = 'dev.1',
     [string]$Arch           = 'x64',
     [string]$Target         = 'standalone',
-    [string]$CompanyName    = 'Euro-Office',
-    [string]$ProductName    = 'DesktopEditors',
+    [string]$CompanyName    = 'Halo Business',
+    [string]$ProductName    = 'Halo Office',
+    [string]$Theme          = 'halo-office',
     [string]$WinSdkVersion  = '10.0.22621.0',   # CEF 156 needs >= 10.0.20348 (NTDDI_WIN10_FE)
     [string]$VcToolsVersion = '',   # e.g. 14.44 = VS 2022 toolset; empty = newest installed
 
@@ -223,9 +223,12 @@ try {
         if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
             throw "-BuildCommon requires Docker Desktop on PATH (Linux containers)."
         }
-        # The bake graph reads these (euro-office brand needs no Nextcloud creds).
+        # The bake graph reads these.
         $env:PRODUCT_VERSION = $ProductVersion
         $env:BUILD_NUMBER    = $BuildNumber
+        $env:COMPANY_NAME    = $CompanyName
+        $env:PRODUCT_NAME    = $ProductName
+        $env:THEME           = $Theme
         $env:BUILD_ROOT      = '/package'
         $env:NUGET_CACHE     = 'local'
 
@@ -241,16 +244,17 @@ try {
 	if (Test-Path $CommonDir) { Remove-Item $CommonDir -Recurse -Force }
 	New-Item -ItemType Directory -Force -Path $CommonDir | Out-Null
 
-	docker create --name eo_common_tmp desktop-common:local true | Out-Null
-	$paths = '/index.html','/editors','/converter','/providers','/dictionaries','/fonts','/LICENSE','/LICENSE-CC.txt','/3DPARTYLICENSE','/NOTICE','/MODIFICATIONS.txt'
+	docker create --name halo_common_tmp desktop-common:local true | Out-Null
+	$paths = '/index.html','/auth-config.json','/editors','/converter','/providers','/dictionaries','/fonts','/LICENSE','/LICENSE-CC.txt','/3DPARTYLICENSE','/NOTICE','/MODIFICATIONS.txt'
 	foreach ($p in $paths) {
-    		docker cp "eo_common_tmp:$p" $CommonDir
+    		docker cp "halo_common_tmp:$p" $CommonDir
     		Assert-LastExit "docker cp $p"
 	}
-        docker rm eo_common_tmp | Out-Null
+        docker rm halo_common_tmp | Out-Null
     }
 
     if (-not (Test-Path (Join-Path $CommonDir 'index.html')) -or
+        -not (Test-Path (Join-Path $CommonDir 'auth-config.json')) -or
         -not (Test-Path (Join-Path $CommonDir 'editors'))) {
         throw @"
 Common content not found at: $CommonDir
@@ -265,6 +269,7 @@ Either download the 'common-files' CI artifact and pass -CommonDir, or rerun wit
     $dest = Join-Path $RepoRoot 'desktop-apps\common\loginpage\deploy'
     New-Item -ItemType Directory -Force -Path $dest | Out-Null
     Copy-Item (Join-Path $CommonDir 'index.html')                 (Join-Path $dest 'index.html')     -Force
+    Copy-Item (Join-Path $CommonDir 'auth-config.json')           (Join-Path $dest 'auth-config.json') -Force
     Copy-Item (Join-Path $CommonDir 'editors\webext\noconnect.html') (Join-Path $dest 'noconnect.html') -Force
 
     # ─────────── 4. deterministic PATH (native tools > Cygwin > rest) ────────
@@ -356,6 +361,7 @@ Either download the 'common-files' CI artifact and pass -CommonDir, or rerun wit
     if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
 
     Write-Step "8. CMake Install"
+    if (Test-Path $InstallDir) { Remove-Item $InstallDir -Recurse -Force }
     cmake --install (Join-Path $BuildDir 'desktop') --prefix $InstallDir
     Assert-LastExit "CMake install"
 
@@ -498,7 +504,7 @@ Either download the 'common-files' CI artifact and pass -CommonDir, or rerun wit
             .\make_inno.ps1 -Version $VersionFull -Arch $Arch -Target $Target
             Assert-LastExit "make_inno.ps1"
 
-            Rename-WindowsPackages $PackageDir $CompanyName "$ProductVersion-$BuildNumber" $Arch | Out-Null
+            Rename-WindowsPackages $PackageDir $ProductName "$ProductVersion-$BuildNumber" $Arch | Out-Null
 
             if ($BuildMsi) {
                 Write-Step "11c. Build MSI (make_advinst.ps1)"
