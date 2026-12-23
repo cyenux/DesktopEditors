@@ -580,7 +580,7 @@ jobs:
   build-macos:
     name: build-macos (${{ matrix.brand.name }})
     if: ${{ github.event_name != 'workflow_dispatch' || format('{0}', inputs.build_macos) != 'false' }}
-    runs-on: macos-15
+    runs-on: macos-latest
     needs: [plan, version, build-common]
     strategy:
       fail-fast: false
